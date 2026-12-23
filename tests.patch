@@ -1,0 +1,28 @@
+--- a/packages/PlatformServices/Tests/PlatformServicesTests/DesktopTextEditorTests.swift
++++ b/packages/PlatformServices/Tests/PlatformServicesTests/DesktopTextEditorTests.swift
+@@ -110,6 +110,25 @@
+         XCTAssertFalse(editor.canUndo)
+     }
+ 
++    func testCancellingMarkedReplacementRestoresTheDraftFormatting() {
++        let editor = editor(), draft = NSMutableAttributedString(string: "one two")
++        draft.addAttribute(Self.link, value: "destination", range: at(4, 3))
++        editor.reset(draft, selection: at(0, 7))
++        XCTAssertTrue(editor.take(DesktopTextState(text: "n", selection: at(1), marked: at(0, 1))))
++        XCTAssertTrue(editor.take(DesktopTextState(text: "one two", selection: at(0, 7))))
++        XCTAssertEqual(editor.attributedString(), draft)
++        XCTAssertFalse(editor.canUndo)
++    }
++
++    func testCommittingDifferentCodeUnitsKeepsAnUndoStep() {
++        let editor = editor("é", bold: [at(0, 1)])
++        XCTAssertTrue(editor.take(DesktopTextState(text: "e", selection: at(1), marked: at(0, 1))))
++        XCTAssertTrue(editor.take(DesktopTextState(text: "e\u{301}", selection: at(2))))
++        editor.undo()
++        XCTAssertTrue(editor.string.utf16.elementsEqual("é".utf16))
++        XCTAssertEqual(bolds(editor), [at(0, 1)])
++    }
++
+     func testUndoDuringCompositionReturnsToTheTextBeforeIt() {
+         let editor = editor("a")
+         editor.take(DesktopTextState(text: "akan", selection: at(4), marked: at(1, 3)))

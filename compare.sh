@@ -1,0 +1,34 @@
+set -euo pipefail
+cd app
+test "$(git rev-parse HEAD)" = 02ae81662a8a5323fbe3b6e7015ac0db4cf25730
+git diff --exit-code
+swift --version
+suite=DesktopTextEditorTests
+regression=testCancellingMarkedReplacementRestoresTheDraftFormatting
+control=testCommittingDifferentCodeUnitsKeepsAnUndoStep
+run_suite() {
+  swift test --package-path packages/PlatformServices --filter "$suite" > "$RUNNER_TEMP/$1.log" 2>&1 || { tail -75 "$RUNNER_TEMP/$1.log"; return 1; }
+  tail -13 "$RUNNER_TEMP/$1.log"
+  grep -E "Test Case .*testACancelledCompositionLeavesNoUndoStep.*passed" "$RUNNER_TEMP/$1.log"
+}
+result=0
+full_suite() {
+  local log="$RUNNER_TEMP/package-$1.log"
+  echo "## Full package $1"
+  swift test --package-path packages/PlatformServices > "$log" 2>&1 || { result=1; grep -Ei 'error:|failed|unexpected|skipped:|fatal|crash|Signal [0-9]+|Issue recorded|✘' "$log" | tail -38; }
+  tail -12 "$log"
+}
+run_suite original
+full_suite original
+git apply --whitespace=error-all ../tests.patch
+if run_suite negative; then echo 'Missing regression on clean source'; exit 1; fi
+grep -E "Test Case .*$regression.*failed" "$RUNNER_TEMP/negative.log"
+grep -E "Test Case .*$control.*passed" "$RUNNER_TEMP/negative.log"
+grep -E "Executed [0-9]+ tests?, with 1 failure" "$RUNNER_TEMP/negative.log"
+git apply --whitespace=error-all ../fix.patch
+git diff --check
+run_suite fixed
+grep -E "Test Case .*$regression.*passed" "$RUNNER_TEMP/fixed.log"
+grep -E "Test Case .*$control.*passed" "$RUNNER_TEMP/fixed.log"
+full_suite candidate
+exit "$result"

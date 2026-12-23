@@ -1,0 +1,51 @@
+name: Check cancelled marked text in the portable composer
+on:
+  push:
+    branches: [verify/composer-links-02ae81662a]
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 02ae81662a8a5323fbe3b6e7015ac0db4cf25730
+          path: app
+          persist-credentials: false
+          sparse-checkout: packages/PlatformServices
+      - name: Run existing tests, reproduce the regression, then check the fix
+        shell: bash
+        run: bash compare.sh
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 02ae81662a8a5323fbe3b6e7015ac0db4cf25730
+          path: app
+          persist-credentials: false
+      - run: |
+          cd app
+          git diff --exit-code
+          result=0
+          for stage in original candidate; do
+            echo "## $stage"
+            if [ "$stage" = candidate ]; then
+              git apply --whitespace=error-all ../tests.patch ../fix.patch
+              git diff --check
+            fi
+            python3 -B tools/lint-swift-size --ci || result=1
+            python3 -B tools/lint-portable --ci || result=1
+          done
+          exit "$result"
