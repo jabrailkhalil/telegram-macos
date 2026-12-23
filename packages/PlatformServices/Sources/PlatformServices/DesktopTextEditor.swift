@@ -60,7 +60,12 @@ public final class DesktopTextEditor: PlatformTextEditing {
         if let edit = Self.edit(from: string, to: wanted.text, near: wanted.marked.map(NSMaxRange) ?? NSMaxRange(wanted.selection)) {
             guard host?.allowsEditorChange(in: edit.range, replacement: edit.text) ?? true else { return false }
             compose(wanted.marked != nil)
-            splice(edit.range, NSAttributedString(string: edit.text, attributes: isAtCaret(edit.range) ? typingAttributes : inherited(at: NSRange(location: edit.range.location, length: 0))))
+            if let draft = composed?.text, draft.string.utf16.elementsEqual(wanted.text.utf16) {
+                storage.setAttributedString(draft)
+            } else {
+                let attributes = isAtCaret(edit.range) ? typingAttributes : inherited(at: NSRange(location: edit.range.location, length: 0))
+                splice(edit.range, NSAttributedString(string: edit.text, attributes: attributes))
+            }
             settle(selection: wanted.selection, marked: wanted.marked)
             host?.editorTextChanged()
         } else {
