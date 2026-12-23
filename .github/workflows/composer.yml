@@ -18,7 +18,6 @@ jobs:
           ref: 02ae81662a8a5323fbe3b6e7015ac0db4cf25730
           path: app
           persist-credentials: false
-          sparse-checkout: packages/PlatformServices
       - name: Run existing tests, reproduce the regression, then check the fix
         shell: bash
         run: bash compare.sh

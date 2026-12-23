@@ -2,6 +2,7 @@ set -euo pipefail
 cd app
 test "$(git rev-parse HEAD)" = 02ae81662a8a5323fbe3b6e7015ac0db4cf25730
 git diff --exit-code
+test -s packages/SwiftMath/Sources/SwiftMath/Resources/latinmodern-math.otf
 swift --version
 suite=DesktopTextEditorTests
 regression=testCancellingMarkedReplacementRestoresTheDraftFormatting
@@ -15,7 +16,10 @@ result=0
 full_suite() {
   local log="$RUNNER_TEMP/package-$1.log"
   echo "## Full package $1"
-  swift test --package-path packages/PlatformServices > "$log" 2>&1 || { result=1; grep -Ei 'error:|failed|unexpected|skipped:|fatal|crash|Signal [0-9]+|Issue recorded|✘' "$log" | tail -38; }
+  swift test --package-path packages/PlatformServices > "$log" 2>&1 || { result=1; grep -Ei 'error:|failed|skipped:|fatal|crash|Signal [0-9]+|Issue recorded|✘' "$log" | head -38 || true; }
+  grep -E "Test Suite '.*Tests' (passed|failed)|Executed [0-9]{3,} tests" "$log" | tail -14
+  grep -E "Test Suite 'PlatformFormulaFontsTests' passed" "$log"
+  grep -E "Test Suite 'DesktopTextEditorTests' passed" "$log"
   tail -12 "$log"
 }
 run_suite original
