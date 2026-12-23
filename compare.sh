@@ -4,6 +4,9 @@ test "$(git rev-parse HEAD)" = 02ae81662a8a5323fbe3b6e7015ac0db4cf25730
 git diff --exit-code
 test -s packages/SwiftMath/Sources/SwiftMath/Resources/latinmodern-math.otf
 swift --version
+if [ "$RUNNER_OS" = Windows ]; then
+  RUNNER_TEMP="$(cygpath -u "$RUNNER_TEMP")"
+fi
 suite=DesktopTextEditorTests
 regression=testCancellingMarkedReplacementRestoresTheDraftFormatting
 control=testCommittingDifferentCodeUnitsKeepsAnUndoStep
@@ -18,8 +21,8 @@ full_suite() {
   echo "## Full package $1"
   swift test --package-path packages/PlatformServices > "$log" 2>&1 || { result=1; grep -Ei 'error:|failed|skipped:|fatal|crash|Signal [0-9]+|Issue recorded|✘' "$log" | head -38 || true; }
   grep -E "Test Suite '.*Tests' (passed|failed)|Executed [0-9]{3,} tests" "$log" | tail -14
-  grep -E "Test Suite 'PlatformFormulaFontsTests' passed" "$log"
-  grep -E "Test Suite 'DesktopTextEditorTests' passed" "$log"
+  grep -E "Test Suite '.*PlatformFormulaFontsTests' passed" "$log"
+  grep -E "Test Suite '.*DesktopTextEditorTests' passed" "$log"
   tail -12 "$log"
 }
 run_suite original
