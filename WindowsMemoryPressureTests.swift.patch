@@ -1,0 +1,20 @@
+--- a/packages/PlatformServices/Tests/PlatformWindowsTests/WindowsMemoryPressureTests.swift
++++ b/packages/PlatformServices/Tests/PlatformWindowsTests/WindowsMemoryPressureTests.swift
+@@ -65,6 +65,17 @@
+         XCTAssertEqual(read(memory(low: true, available: 0, of: 0)), [.warning])
+     }
+ 
++    func testInvalidCommitReadingsDoNotEndAShortage() {
++        let low = memory(available: 90)
++        XCTAssertEqual(read(low), [.warning])
++        for _ in 0 ..< 4 {
++            XCTAssertEqual(read(memory(available: 0, of: 0)), [.warning])
++            XCTAssertEqual(read(memory(available: 11, of: 10)), [.warning])
++        }
++        XCTAssertEqual(read(low), [.warning])
++        XCTAssertEqual(read(memory(available: 40)), [.warning, .critical])
++    }
++
+     func testTheNotificationOfWindowsIsReadAtOnce() {
+         source.status = memory(low: true, available: 500)
+         source.changed?()
