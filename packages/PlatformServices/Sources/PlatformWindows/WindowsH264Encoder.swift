@@ -145,6 +145,7 @@ public final class WindowsH264Encoder: PlatformH264Encoder {
     }
 
     private func deliver(_ packets: [WindowsH264Packet]?) {
+        if current == .invalidated { return answerAll(.dropped) }
         guard let packets else {
             lock.withLock { if state != .invalidated { state = .failed } }
             return answerAll(.failed)
