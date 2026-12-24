@@ -1,0 +1,42 @@
+name: Check the Swift QR samples
+on:
+  push:
+    branches: [verify/qr-samples-d1563d5be1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, swift: '6.2.3'}
+          - {os: windows-latest, swift: '6.4.4'}
+          - {os: ubuntu-24.04, swift: 'default'}
+          - {os: macos-15, swift: 'default'}
+    runs-on: ${{ matrix.os }}
+    name: FoundationUtils (${{ matrix.os }}, ${{ matrix.swift }})
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: d1563d5be1a46c4c17ac108be1209db3f17f91b8
+          path: app
+          persist-credentials: false
+          sparse-checkout: |
+            packages/FoundationUtils
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        if: runner.os == 'Windows'
+        with:
+          swift-version: swift-${{ matrix.swift }}-release
+          swift-build: ${{ matrix.swift }}-RELEASE
+      - name: Build FoundationUtils and run the complete portable suite
+        working-directory: app
+        shell: bash
+        env:
+          SWIFT: ${{ matrix.swift }}
+        run: bash ../verify.sh
