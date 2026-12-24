@@ -1,0 +1,43 @@
+name: Validate full Windows test discovery
+on:
+  push:
+    branches: [verify/win-test-index-2aef8245c8]
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [FoundationUtils, Strings, MediaPlayerCore, CurrencyFormat, ColorPalette]
+    timeout-minutes: 42
+    env:
+      LOOM_PORTABLE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 2aef8245c8bf724b44696c3b70e014b6720dc2be
+          persist-credentials: false
+          path: app
+          sparse-checkout: |
+            packages
+            tools
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.2.3-release
+          swift-build: 6.2.3-RELEASE
+      - name: Fetch pinned Loom
+        working-directory: app
+        run: |
+          git -c url.https://github.com/.insteadOf=git@github.com: -c core.longpaths=true submodule update --init --depth 1 -- packages/Loom
+      - name: Build every target and run the test suites
+        working-directory: app
+        shell: pwsh
+        run: |
+          swift --version
+          $pkg = '${{ matrix.package }}'
+          python -B tools/test-linux-packages $pkg
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          swift test --package-path "packages/$pkg" --scratch-path ".build/windows-packages/$pkg" -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH --enable-index-store
