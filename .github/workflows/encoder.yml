@@ -1,0 +1,32 @@
+name: Check invalidation during a Windows encoder write
+on:
+  push:
+    branches: [verify/windows-encoder-2f4b2e003b]
+permissions:
+  contents: read
+jobs:
+  encoder:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 2f4b2e003b0563891367a7531fe57a2bb64a93bb
+          path: app
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        if: runner.os == 'Windows'
+        with:
+          swift-version: swift-6.2.3-release
+          swift-build: 6.2.3-RELEASE
+      - name: Run existing tests, reproduce the regression, then check the fix
+        shell: bash
+        run: bash compare.sh

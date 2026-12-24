@@ -1,0 +1,10 @@
+--- a/packages/PlatformServices/Sources/PlatformWindows/WindowsH264Encoder.swift
++++ b/packages/PlatformServices/Sources/PlatformWindows/WindowsH264Encoder.swift
+@@ -145,6 +145,7 @@
+     }
+ 
+     private func deliver(_ packets: [WindowsH264Packet]?) {
++        if current == .invalidated { return answerAll(.dropped) }
+         guard let packets else {
+             lock.withLock { if state != .invalidated { state = .failed } }
+             return answerAll(.failed)

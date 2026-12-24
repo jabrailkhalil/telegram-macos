@@ -1,0 +1,36 @@
+--- a/packages/PlatformServices/Tests/PlatformWindowsTests/WindowsH264EncoderTests.swift
++++ b/packages/PlatformServices/Tests/PlatformWindowsTests/WindowsH264EncoderTests.swift
+@@ -162,6 +162,33 @@
+         }
+     }
+ 
++    func testInvalidationDuringWriteDropsTheFrameInsteadOfDeliveringIt() throws {
++        final class CancellingSession: WindowsH264Session {
++            let header: [UInt8]
++            weak var encoder: WindowsH264Encoder?
++
++            init(header: [UInt8]) {
++                self.header = header
++            }
++
++            func write(_ planes: [UInt8], time: Int64) -> [WindowsH264Packet]? {
++                encoder?.invalidate()
++                return [WindowsH264Packet(bytes: [0, 0, 0, 1, 9, 16, 0, 0, 1, 101, planes[0]], time: time, isKeyFrame: true)]
++            }
++
++            func finish() -> [WindowsH264Packet]? {
++                []
++            }
++        }
++
++        let session = CancellingSession(header: Self.header)
++        let encoder = try XCTUnwrap(WindowsH264Encoder(configuration: configuration()) { _ in session })
++        session.encoder = encoder
++        XCTAssertTrue(try encode(0, with: encoder))
++        encoder.finish()
++        XCTAssertEqual(received, [.dropped])
++    }
++
+     func testAnInvalidatedEncoderDropsEveryWaitingFrameOnce() throws {
+         session.delay = 2
+         let encoder = try encoder()
