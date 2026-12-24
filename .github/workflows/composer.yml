@@ -1,0 +1,35 @@
+name: Check cancelled marked text on Apple Silicon
+on:
+  push:
+    branches: [verify/editor-arm64-02527a0838]
+permissions:
+  contents: read
+jobs:
+  editor:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 02527a0838f8239f0c261e438cb0be6973d32494
+          path: app
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        if: runner.os == 'Windows'
+        with:
+          swift-version: swift-6.2.3-release
+          swift-build: 6.2.3-RELEASE
+      - name: Run existing tests, reproduce the regression, then check the fix
+        shell: bash
+        run: |
+          sw_vers
+          uname -m
+          bash compare.sh
