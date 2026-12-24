@@ -1,0 +1,60 @@
+name: Check cancelled marked text in the portable composer
+on:
+  push:
+    branches: [verify/editor-restore-02527a0838]
+permissions:
+  contents: read
+jobs:
+  editor:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 02527a0838f8239f0c261e438cb0be6973d32494
+          path: app
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        if: runner.os == 'Windows'
+        with:
+          swift-version: swift-6.2.3-release
+          swift-build: 6.2.3-RELEASE
+      - name: Run existing tests, reproduce the regression, then check the fix
+        shell: bash
+        run: bash compare.sh
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 02527a0838f8239f0c261e438cb0be6973d32494
+          path: app
+          persist-credentials: false
+      - run: |
+          cd app
+          git diff --exit-code
+          python3 --version
+          result=0
+          for stage in original candidate; do
+            echo "## $stage"
+            if [ "$stage" = candidate ]; then
+              git apply --whitespace=error-all ../tests.patch ../fix.patch
+              git diff --check
+            fi
+            python3 -B tools/lint-swift-size --ci || result=1
+            python3 -B tools/lint-portable --ci || result=1
+          done
+          exit "$result"
