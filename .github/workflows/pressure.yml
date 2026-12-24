@@ -1,0 +1,55 @@
+name: Test the pressure observer with the upstream Linux image and check package contracts
+on:
+  push:
+    branches: [verify/memory-contracts-840b071d2a]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 840b071d2a84c2f22c37094ea2f3e97063aa63a9
+          path: app
+          persist-credentials: false
+          sparse-checkout: packages/PlatformServices
+      - name: Run both controls and the complete Windows suite on Linux
+        run: |
+          docker run --rm -e RUNNER_OS=Linux -v "$GITHUB_WORKSPACE:/src" -w /src/app \
+            swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64 \
+            bash -c 'apt-get update -qq && apt-get install -y --no-install-recommends python3 && git config --global --add safe.directory /src/app && bash ../verify.sh'
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 840b071d2a84c2f22c37094ea2f3e97063aa63a9
+          path: app
+          persist-credentials: false
+      - working-directory: app
+        run: |
+          git diff --exit-code
+          result=0
+          for stage in original candidate; do
+            echo "## $stage"
+            if [ "$stage" = candidate ]; then
+              git apply --whitespace=error-all ../WindowsMemoryPressureTests.swift.patch ../WindowsMemoryPressure.swift.patch
+              git diff --check
+            fi
+            python3 -B tools/lint-skin-coverage --ci || result=1
+            python3 -B tools/lint-skin-branches --ci || result=1
+            python3 -B tools/lint-deps --ci || result=1
+            python3 -B tools/lint-portable --ci || result=1
+          done
+          exit "$result"
