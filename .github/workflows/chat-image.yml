@@ -1,0 +1,67 @@
+name: ChatUI image lookup and offline sample
+on:
+  push:
+    branches: ['verify/chat-image-5c751cf22fd49e49']
+permissions:
+  contents: read
+jobs:
+  ChatUI:
+    if: github.repository == 'jabrailkhalil/telegram-macos' && github.actor == 'jabrailkhalil' && github.ref == 'refs/heads/verify/chat-image-5c751cf22fd49e49'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 235
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: '500b01cb31ad306684fed74761b3099646807849'
+          path: app
+          persist-credentials: false
+      - name: Verify the patch on the clean checkout
+        working-directory: app
+        run: |
+          test "$(git rev-parse HEAD)" = 500b01cb31ad306684fed74761b3099646807849
+          echo '044dbb122996f868f91da20a311930d8a41aca2440c05c497aa4eeaba7c2fe67  ../candidate.patch' | sha256sum --check
+          git apply --index --whitespace=error ../candidate.patch
+          git diff --cached --check
+          git diff --cached --stat
+          test "$(git write-tree)" = aa179f5e6fe741176f743702a75679fd15460d22
+      - name: Import Swift signing keys
+        shell: bash
+        run: curl --fail --silent --show-error --location --compressed https://www.swift.org/keys/all-keys.asc | gpg --batch --import -
+      - uses: swift-actions/setup-swift@364295d9c23900ce04d4e5cc708387921b4e50f9
+        with:
+          swift-version: '6.2.3'
+      - name: Ubuntu build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ca-certificates curl git python3 clang-18 lld-18 llvm-18 cmake ninja-build meson nasm gperf make perl pkg-config gcc libasound2-dev libpulse-dev libpipewire-0.3-dev libglib2.0-dev libgbm-dev libdrm-dev libegl-dev libgl-dev zlib1g-dev libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxrandr-dev libxtst-dev libfontconfig-dev libfreetype-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwebkit2gtk-4.1-dev mesa-vulkan-drivers xvfb xauth fonts-dejavu-core
+          df -h .
+      - name: Fetch pinned dependencies and stage the engine
+        working-directory: app
+        run: |
+          git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init --depth 1 -- packages/Loom third-party/widget-sandbox submodules/tlottie submodules/tg_owt submodules/tgcalls
+          git clone --filter=blob:none --single-branch --branch loom-macos-pin --no-checkout https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
+          ios=$(git rev-parse HEAD:submodules/telegram-ios)
+          git -C submodules/telegram-ios checkout --detach "$ios"
+          git -C submodules/telegram-ios -c url.https://github.com/.insteadOf=git@github.com: submodule update --init --depth 1 -- third-party/mtproto-engine third-party/td/td
+          python3 -B tools/engine/stage.py ../telegram-engine
+          df -h .
+      - name: Build the complete debug app
+        working-directory: app
+        run: python3 -B packages/TelegramHost/build.py --engine ../telegram-engine --jobs 3
+      - name: Open a chat and scroll on the offline sample account
+        working-directory: app
+        run: |
+          mkdir -p "$RUNNER_TEMP/fixture"
+          timeout 150 xvfb-run -a packages/TelegramHost/.build/debug/Telegram --sample "$RUNNER_TEMP/fixture" --open chat.screen --scroll 580,460,0,-200 --tree --shot "$RUNNER_TEMP/chat.png" > "$RUNNER_TEMP/tree.txt"
+          test -s "$RUNNER_TEMP/chat.png"
+          file "$RUNNER_TEMP/chat.png"
+          sha256sum "$RUNNER_TEMP/chat.png"
+          head -c 2048 "$RUNNER_TEMP/tree.txt"
+      - name: Test generated image fallback and remove only that fallback as a negative control
+        working-directory: app
+        run: |
+          python3 -B ../check.py

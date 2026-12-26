@@ -1,0 +1,55 @@
+diff --git a/packages/ChatUI/Sources/ChatUI/ChatHistoryListBindings.swift b/packages/ChatUI/Sources/ChatUI/ChatHistoryListBindings.swift
+--- a/packages/ChatUI/Sources/ChatUI/ChatHistoryListBindings.swift
++++ b/packages/ChatUI/Sources/ChatUI/ChatHistoryListBindings.swift
+@@ -108,8 +108,7 @@
+         }
+         return drawnAssistantReference
+     }
+-    static func chainImages(_ theme: inout LoomTheme, owner: ChatLoomDrawnRows) {
+-        let images = owner.images
++    static func chainImages(_ theme: inout LoomTheme, images: ChatLoomBubbleImages) {
+         let fallback = theme.images
+         theme.images = { [weak images] name in images?.image(name) ?? ChatLoomDrawnGeneratedImages.image(name) ?? fallback?(name) }
+     }
+@@ -117,7 +116,7 @@
+     func updateTheme(_ presentation: TelegramPresentationTheme) {
+         guard let current = drawnTheme, current.presentation !== presentation,
+               var context = Self.themeContext(presentation) else { return }
+-        Self.chainImages(&context.theme, owner: drawnRows)
++        Self.chainImages(&context.theme, images: drawnRows.images)
+         drawnTheme = (presentation, context.theme.identity, context.theme.hostTextContentFilter?.id)
+         root.update(theme: context)
+         republish(forced: [])
+@@ -135,7 +134,7 @@
+         chainingAttachedImages = true
+         defer { chainingAttachedImages = false }
+         var theme = root.theme
+-        Self.chainImages(&theme, owner: drawnRows)
++        Self.chainImages(&theme, images: drawnRows.images)
+         root.replaceTheme(theme)
+         attachedImagesIdentity = root.theme.identity
+     }
+diff --git a/packages/ChatUI/Sources/ChatUI/ChatLoomMediaView.swift b/packages/ChatUI/Sources/ChatUI/ChatLoomMediaView.swift
+--- a/packages/ChatUI/Sources/ChatUI/ChatLoomMediaView.swift
++++ b/packages/ChatUI/Sources/ChatUI/ChatLoomMediaView.swift
+@@ -236,8 +236,7 @@
+ 
+     static func imageContext(_ base: LoomUIContext, images: ChatLoomBubbleImages) -> LoomUIContext {
+         var context = base
+-        let fallback = context.theme.images
+-        context.theme.images = { [weak images] name in images?.image(name) ?? ChatLoomDrawnGeneratedImages.image(name) ?? fallback?(name) }
++        ChatLoomHistoryList.chainImages(&context.theme, images: images)
+         return context
+     }
+ 
+diff --git a/packages/ChatUI/Tests/ChatUITests/ChatLoomAttachmentPreviewTests.swift b/packages/ChatUI/Tests/ChatUITests/ChatLoomAttachmentPreviewTests.swift
+--- a/packages/ChatUI/Tests/ChatUITests/ChatLoomAttachmentPreviewTests.swift
++++ b/packages/ChatUI/Tests/ChatUITests/ChatLoomAttachmentPreviewTests.swift
+@@ -128,6 +128,7 @@
+                     for (view, icon) in [(preview.view, theme.icons[.chatMusicPlaceholder]), (legacy.view, ChatMediaPresentation.make(theme: theme).playThumb)] {
+                         let name = try LoomRecordFields(view.runtime.value(of: "media")).text("icon")
+                         XCTAssertEqual(view.theme.images?(name), icon)
++                        XCTAssertEqual(view.theme.images?(ChatLoomDrawnGeneratedImages.name(icon)), icon)
+                     }
+                 }
+                 if kind == .voice {
