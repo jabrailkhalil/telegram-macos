@@ -20,7 +20,7 @@ def test(broken):
     proc = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     print(proc.stdout[-3000:],flush=True)
     if broken:
-        assert proc.returncode and re.search("ChatLoomAttachmentPreviewTests.swift:[0-9]+: error: .*" + name + ".*XCTAssertEqual failed",proc.stdout)
+        assert proc.returncode and re.search("ChatLoomAttachmentPreviewTests.swift:131(?::[0-9]+)?: error: .*" + name + ".*XCTAssertEqual failed",proc.stdout)
         assert "Executed 1 test, with" in proc.stdout
     else:
         assert proc.returncode == 0 and name in proc.stdout and "Executed 1 test, with 0 failures" in proc.stdout

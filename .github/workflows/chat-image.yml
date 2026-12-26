@@ -1,7 +1,5 @@
 name: ChatUI image lookup and offline sample
-on:
-  push:
-    branches: ['verify/chat-image-5c751cf22fd49e49']
+on: [push]
 permissions:
   contents: read
 jobs:
@@ -58,6 +56,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/fixture"
           timeout 150 xvfb-run -a packages/TelegramHost/.build/debug/Telegram --sample "$RUNNER_TEMP/fixture" --open chat.screen --scroll 580,460,0,-200 --tree --shot "$RUNNER_TEMP/chat.png" > "$RUNNER_TEMP/tree.txt"
           test -s "$RUNNER_TEMP/chat.png"
+          python3 -c 'from pathlib import Path; import sys; assert Path(sys.argv[1]).read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a"))' "$RUNNER_TEMP/chat.png"
           file "$RUNNER_TEMP/chat.png"
           sha256sum "$RUNNER_TEMP/chat.png"
           head -c 2048 "$RUNNER_TEMP/tree.txt"
