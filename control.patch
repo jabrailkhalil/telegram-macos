@@ -1,0 +1,12 @@
+diff --git a/packages/TelegramMediaImages/Sources/ImageBoxBlur/BoxBlur.swift b/packages/TelegramMediaImages/Sources/ImageBoxBlur/BoxBlur.swift
+--- a/packages/TelegramMediaImages/Sources/ImageBoxBlur/BoxBlur.swift
++++ b/packages/TelegramMediaImages/Sources/ImageBoxBlur/BoxBlur.swift
+@@ -1,7 +1,7 @@
+ package func boxBlurPass(_ pixels: [UInt8], width: Int, height: Int, rowBytes: Int, boxSize: Int) -> [UInt8]? {
+     guard isValidBoxBlur(pixelsCount: pixels.count, width: width, height: height, rowBytes: rowBytes, boxSize: boxSize) else { return nil }
+     if boxSize == 1 { return pixels }
+-    return runBoxBlurPasses(pixels, width: width, height: height, rowBytes: rowBytes, boxSize: boxSize, iterations: 1)
++    return runBoxBlurPasses(pixels, width: width, height: height, rowBytes: rowBytes, boxSize: boxSize, iterations: 2)
+ }
+ 
+ func runBoxBlurPasses(_ pixels: [UInt8], width: Int, height: Int, rowBytes: Int, boxSize: Int, iterations: Int) -> [UInt8] {

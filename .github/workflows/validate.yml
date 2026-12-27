@@ -1,0 +1,30 @@
+name: Verify single and repeated box blur passes
+on:
+  push:
+    branches: ['verify/blur-passes-cfad96d67d4bd0']
+permissions:
+  contents: read
+jobs:
+  Blur:
+    if: github.repository == 'jabrailkhalil/telegram-macos' && github.actor == 'jabrailkhalil' && github.ref == 'refs/heads/verify/blur-passes-cfad96d67d4bd0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: '72c3ed5fe53587c52abc0b9299e5a8bef19ad5ad'
+          path: app
+          persist-credentials: false
+      - name: Import Swift signing keys
+        shell: bash
+        run: curl --fail --silent --show-error --location --compressed https://www.swift.org/keys/all-keys.asc | gpg --batch --import -
+      - uses: swift-actions/setup-swift@364295d9c23900ce04d4e5cc708387921b4e50f9
+        with:
+          swift-version: '6.2.3'
+      - name: Check clean loom, candidate and mutation
+        working-directory: app
+        run: python3 -B ../check.py 72c3ed5fe53587c52abc0b9299e5a8bef19ad5ad 428713d376ec8a61cb9432303d9446562a1274e1ed1d0a0f55cd08ec50049db0 19ba16b031cae709b58fae84672881acfefd0386d7dc29691beab29dbf6f4662 packages/TelegramMediaImages ImageBoxBlurTests testOnePassWithBoxSize15 BoxBlurPlanTests.swift 13
